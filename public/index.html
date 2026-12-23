@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StockPulse" />
+  <title>StockPulse · 내 주식 &amp; 실시간 글로벌 증시</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="scheme-kr">
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M3 17L9 11L13 15L21 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 6H21V11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">StockPulse</h1>
+          <span class="brand-sub">내 주식 &amp; 글로벌 증시</span>
+        </div>
+      </div>
+
+      <div class="market-status-group">
+        <div class="status-pill" id="status-kr">
+          <span class="dot"></span>
+          <span class="label">KRX</span>
+          <span class="state">확인중</span>
+        </div>
+        <div class="status-pill" id="status-us">
+          <span class="dot"></span>
+          <span class="label">US</span>
+          <span class="state">확인중</span>
+        </div>
+        <div class="fx-pill" id="header-fx" title="실시간 원/달러 환율 (클릭하여 차트 보기)">
+          <span class="fx-label">USD/KRW</span>
+          <span class="fx-value tabular">--</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="sync-badge" id="sync-badge" title="마지막 시세 업데이트 시각">
+        <span class="sync-dot"></span>
+        <span id="sync-text">불러오는 중...</span>
+      </div>
+
+      <button class="btn btn-ghost btn-sm active-toggle" id="btn-ext-toggle" title="프리마켓·애프터마켓 시세를 포트폴리오 평가금액에 반영">
+        🌙 프리·애프터 ON
+      </button>
+      <button class="btn btn-ghost btn-sm" id="btn-currency-toggle" title="원화 통합 보기 / 원통화 보기 전환">
+        ₩ 원화통합
+      </button>
+      <button class="btn btn-ghost btn-sm" id="btn-scheme-toggle" title="등락 색상 기준 변경 (한국식 빨강↑ / 미국식 초록↑)">
+        ▲빨강/▼파랑
+      </button>
+      <button class="btn btn-ghost btn-icon" id="btn-refresh" title="시세 새로고침">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+        </svg>
+      </button>
+      <button class="btn btn-primary desktop-only-btn" id="btn-add-tx">
+        <span>+ 매수/매도 기록</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Local Privacy Info Strip (Dismissible) -->
+    <div class="privacy-banner" id="privacy-banner">
+      <div class="privacy-banner-text">
+        <span class="badge badge-info">로그인 불필요</span>
+        <span>입력한 보유 종목은 서버에 전송되지 않고 <strong>이 기기 브라우저에만 안전하게 저장</strong>됩니다.</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btn-dismiss-privacy">확인</button>
+    </div>
+
+    <!-- Section 1: Global Market Indices & Futures Strip -->
+    <section class="section-market" id="sec-market">
+      <div class="section-header">
+        <div class="section-title-wrap">
+          <h2 class="section-title">글로벌 주요 증시 · 선물 · 환율</h2>
+          <span class="section-hint">카드 또는 선물 배지를 누르면 상세 차트를 볼 수 있습니다</span>
+        </div>
+        <div class="market-filter-pills" id="index-filter-pills">
+          <button class="pill active" data-market="ALL">전체</button>
+          <button class="pill" data-market="KR">국내</button>
+          <button class="pill" data-market="US">미국</button>
+          <button class="pill" data-market="FUT">미국 선물</button>
+          <button class="pill" data-market="FX">환율·금리</button>
+        </div>
+      </div>
+      <div class="indices-grid" id="indices-grid">
+        <div class="index-card skeleton"></div>
+        <div class="index-card skeleton"></div>
+        <div class="index-card skeleton"></div>
+        <div class="index-card skeleton"></div>
+      </div>
+    </section>
+
+    <!-- Section 2: Portfolio Summary KPIs -->
+    <section class="section-kpi" id="sec-portfolio">
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-primary">
+          <div class="kpi-label">총 평가금액 (KRW 환산)</div>
+          <div class="kpi-value tabular" id="kpi-total-value">₩0</div>
+          <div class="kpi-sub tabular" id="kpi-market-split">국내 ₩0 · 미국 ₩0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">총 매수금액 (원금)</div>
+          <div class="kpi-value tabular" id="kpi-total-cost">₩0</div>
+          <div class="kpi-sub tabular" id="kpi-holdings-count">보유 0종목</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">총 평가손익 &amp; 수익률</div>
+          <div class="kpi-value tabular" id="kpi-total-pnl">₩0</div>
+          <div class="kpi-sub tabular" id="kpi-total-pnl-pct">0.00%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">오늘의 일간 손익</div>
+          <div class="kpi-value tabular" id="kpi-daily-pnl">₩0</div>
+          <div class="kpi-sub tabular" id="kpi-daily-pnl-pct">전일 대비 0.00%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">누적 실현손익 (매도)</div>
+          <div class="kpi-value tabular" id="kpi-realized-pnl">₩0</div>
+          <div class="kpi-sub tabular" id="kpi-tx-count">총 거래 0건</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Main 2-Column Workspace -->
+    <section class="workspace-grid">
+      <!-- Left Column: Portfolio / Extended / Transactions / Watchlist -->
+      <div class="workspace-left" id="sec-tabs">
+        <div class="panel">
+          <div class="panel-tabs-bar">
+            <div class="tabs" role="tablist">
+              <button class="tab active" data-tab="holdings">보유 종목 <span class="tab-count" id="count-holdings">0</span></button>
+              <button class="tab" data-tab="extended">🌙 프리·애프터 <span class="tab-count" id="count-extended">24</span></button>
+              <button class="tab" data-tab="transactions">거래 내역 <span class="tab-count" id="count-transactions">0</span></button>
+              <button class="tab" data-tab="watchlist">관심 종목 <span class="tab-count" id="count-watchlist">0</span></button>
+            </div>
+          </div>
+
+          <!-- Tab 1: Holdings -->
+          <div class="tab-pane active" id="pane-holdings">
+            <div class="toolbar">
+              <div class="filter-group" id="holdings-market-filter">
+                <button class="pill active" data-val="ALL">전체</button>
+                <button class="pill" data-val="KR">국내</button>
+                <button class="pill" data-val="US">미국</button>
+              </div>
+              <div class="toolbar-right">
+                <select id="holdings-sort" class="select-sm" aria-label="정렬 기준">
+                  <option value="value_desc">평가금액순</option>
+                  <option value="pnl_pct_desc">수익률 높은순</option>
+                  <option value="pnl_pct_asc">수익률 낮은순</option>
+                  <option value="pnl_desc">평가손익순</option>
+                  <option value="daily_desc">오늘 등락률순</option>
+                  <option value="name_asc">종목명순</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table mobile-cards-table" id="holdings-table">
+                <thead>
+                  <tr>
+                    <th>종목</th>
+                    <th class="num">수량 / 평단가</th>
+                    <th class="num">현재가 / 시간외</th>
+                    <th class="num">평가금액</th>
+                    <th class="num">평가손익 / 수익률</th>
+                    <th class="act">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="holdings-tbody"></tbody>
+              </table>
+              <div class="empty-state hidden" id="holdings-empty">
+                <div class="empty-icon">📈</div>
+                <div class="empty-title">아직 등록된 보유 종목이 없습니다</div>
+                <div class="empty-desc">보유 중인 국내·미국 주식을 등록하면 실시간 시세·프리/애프터마켓과 함께 수익률을 자동 계산해 드립니다.</div>
+                <div class="empty-actions">
+                  <button class="btn btn-primary" id="btn-empty-add">+ 내 첫 종목 등록하기</button>
+                  <button class="btn btn-ghost" id="btn-empty-csv">CSV로 불러오기</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Extended Hours Board -->
+          <div class="tab-pane" id="pane-extended">
+            <div class="toolbar">
+              <div class="filter-group" id="ext-market-filter">
+                <button class="pill active" data-val="ALL">전체</button>
+                <button class="pill" data-val="US">미국 프리·애프터</button>
+                <button class="pill" data-val="KR">국내 NXT</button>
+              </div>
+              <div class="toolbar-right">
+                <span class="ext-hours-hint">NXT 08:00~08:50 · 15:40~20:00 | US 프리 18:00~23:30</span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table mobile-cards-table">
+                <thead>
+                  <tr>
+                    <th>종목</th>
+                    <th class="num">정규장 가격</th>
+                    <th class="num">프리·애프터 체결가</th>
+                    <th class="num">시간외 등락</th>
+                    <th class="num hide-mobile">추이</th>
+                    <th class="act">작업</th>
+                  </tr>
+                </thead>
+                <tbody id="ext-tbody">
+                  <tr><td colspan="6" class="news-empty">프리·애프터마켓 시세를 불러오는 중...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 3: Transactions -->
+          <div class="tab-pane" id="pane-transactions">
+            <div class="toolbar">
+              <div class="search-inline">
+                <input type="text" id="tx-search" class="input-sm" placeholder="종목명, 티커, 메모 검색..." />
+                <select id="tx-type-filter" class="select-sm" aria-label="거래 유형 필터">
+                  <option value="ALL">전체 유형</option>
+                  <option value="BUY">매수만</option>
+                  <option value="SELL">매도만</option>
+                  <option value="KR">국내주식</option>
+                  <option value="US">미국주식</option>
+                </select>
+              </div>
+              <div class="toolbar-right">
+                <button class="btn btn-ghost btn-sm" id="btn-csv-import">CSV 가져오기</button>
+                <button class="btn btn-ghost btn-sm" id="btn-csv-export">CSV 내보내기</button>
+                <button class="btn btn-ghost btn-sm" id="btn-json-backup" title="PC↔모바일 이동용 전체 데이터 백업">백업</button>
+                <button class="btn btn-ghost btn-sm" id="btn-json-restore" title="백업한 JSON 파일 복원">복원</button>
+                <input type="file" id="json-restore-input" accept=".json" class="hidden" />
+                <button class="btn btn-primary btn-sm" id="btn-tx-add-inline">+ 거래 추가</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>거래일</th>
+                    <th>구분</th>
+                    <th>종목</th>
+                    <th class="num">수량</th>
+                    <th class="num">단가</th>
+                    <th class="num">거래금액</th>
+                    <th class="hide-mobile">메모</th>
+                    <th class="act">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="tx-tbody"></tbody>
+              </table>
+              <div class="empty-state hidden" id="tx-empty">
+                <div class="empty-icon">🧾</div>
+                <div class="empty-title">거래 내역이 없습니다</div>
+                <div class="empty-desc">매수/매도 거래를 기록하면 보유 종목과 실현손익이 자동으로 계산됩니다.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Watchlist -->
+          <div class="tab-pane" id="pane-watchlist">
+            <div class="toolbar">
+              <div class="watch-add-wrap">
+                <div class="autocomplete-box">
+                  <input type="text" id="watch-search-input" class="input-sm" placeholder="관심 종목 추가 (예: 삼성전자, NVDA, SCHD...)" autocomplete="off" />
+                  <div class="autocomplete-dropdown hidden" id="watch-dropdown"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table mobile-cards-table">
+                <thead>
+                  <tr>
+                    <th>종목</th>
+                    <th class="num">현재가 / 시간외</th>
+                    <th class="num">전일 대비</th>
+                    <th class="num hide-mobile">추이</th>
+                    <th class="act">작업</th>
+                  </tr>
+                </thead>
+                <tbody id="watch-tbody"></tbody>
+              </table>
+              <div class="empty-state hidden" id="watch-empty">
+                <div class="empty-icon">⭐</div>
+                <div class="empty-title">등록된 관심 종목이 없습니다</div>
+                <div class="empty-desc">위 검색창에서 국내·미국 종목을 검색하거나 프리·애프터 탭에서 ★ 버튼으로 추가하세요.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Interactive Chart, Allocation, News -->
+      <div class="workspace-right" id="sec-chart">
+        <!-- Interactive Stock/Index Chart Panel -->
+        <div class="panel chart-panel">
+          <div class="chart-header">
+            <div class="chart-title-block">
+              <div class="chart-name-row">
+                <span class="market-badge" id="chart-market-badge">KR</span>
+                <h3 class="chart-name" id="chart-name">코스피</h3>
+                <span class="chart-symbol" id="chart-symbol">^KS11</span>
+              </div>
+              <div class="chart-price-row">
+                <span class="chart-price tabular" id="chart-price">--</span>
+                <span class="chart-change tabular" id="chart-change">--</span>
+              </div>
+              <div class="chart-pills-wrap">
+                <div class="chart-ext-pill hidden" id="chart-ext-pill"></div>
+                <div class="chart-avg-pill hidden" id="chart-avg-pill"></div>
+              </div>
+            </div>
+            <div class="chart-controls">
+              <div class="chart-type-toggle">
+                <button class="mini-btn active" data-charttype="area">영역</button>
+                <button class="mini-btn" data-charttype="candle">캔들</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-ranges" id="chart-ranges">
+            <button class="range-btn" data-range="1d">1일</button>
+            <button class="range-btn" data-range="5d">5일</button>
+            <button class="range-btn" data-range="1mo">1개월</button>
+            <button class="range-btn active" data-range="3mo">3개월</button>
+            <button class="range-btn" data-range="6mo">6개월</button>
+            <button class="range-btn" data-range="1y">1년</button>
+            <button class="range-btn" data-range="5y">5년</button>
+          </div>
+
+          <div class="chart-canvas-wrap" id="chart-canvas-wrap">
+            <canvas id="price-chart-canvas"></canvas>
+            <div class="chart-tooltip hidden" id="chart-tooltip"></div>
+            <div class="chart-loading hidden" id="chart-loading">차트 데이터 불러오는 중...</div>
+          </div>
+        </div>
+
+        <!-- Portfolio Allocation & Return Chart Panel -->
+        <div class="panel alloc-panel">
+          <div class="panel-header-compact">
+            <h3 class="panel-title">포트폴리오 분석</h3>
+            <div class="chart-type-toggle" id="alloc-mode-toggle">
+              <button class="mini-btn active" data-mode="stock">종목 비중</button>
+              <button class="mini-btn" data-mode="market">국내/미국</button>
+              <button class="mini-btn" data-mode="return">수익률</button>
+            </div>
+          </div>
+          <div class="alloc-body" id="alloc-body">
+            <div class="alloc-chart-box" id="alloc-donut-wrap">
+              <canvas id="alloc-canvas"></canvas>
+              <div class="donut-center" id="donut-center">
+                <span class="donut-center-label">총 평가</span>
+                <span class="donut-center-val tabular" id="donut-center-val">₩0</span>
+              </div>
+            </div>
+            <div class="alloc-legend" id="alloc-legend"></div>
+          </div>
+          <div class="return-bars hidden" id="return-bars"></div>
+        </div>
+
+        <!-- Live Market News Panel -->
+        <div class="panel news-panel" id="sec-news">
+          <div class="panel-header-compact">
+            <h3 class="panel-title">실시간 증시 뉴스</h3>
+            <div class="chart-type-toggle" id="news-tabs">
+              <button class="mini-btn active" data-cat="all">전체</button>
+              <button class="mini-btn" data-cat="kr">국내</button>
+              <button class="mini-btn" data-cat="us">미국</button>
+              <button class="mini-btn" data-cat="holdings">내 종목</button>
+            </div>
+          </div>
+          <div class="news-list" id="news-list">
+            <div class="news-empty">뉴스를 불러오는 중...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="모바일 메뉴">
+    <button class="mnav-btn active" data-mnav="market">
+      <span class="mnav-icon">📊</span>
+      <span>증시</span>
+    </button>
+    <button class="mnav-btn" data-mnav="holdings">
+      <span class="mnav-icon">💼</span>
+      <span>내 주식</span>
+    </button>
+    <button class="mnav-btn mnav-add" data-mnav="add">
+      <span class="mnav-plus">+</span>
+      <span>기록</span>
+    </button>
+    <button class="mnav-btn" data-mnav="extended">
+      <span class="mnav-icon">🌙</span>
+      <span>프리·애프터</span>
+    </button>
+    <button class="mnav-btn" data-mnav="chart">
+      <span class="mnav-icon">📈</span>
+      <span>차트·뉴스</span>
+    </button>
+  </nav>
+
+  <!-- Modal: Add / Edit Transaction -->
+  <div class="modal-backdrop hidden" id="modal-tx">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-tx-title">매수 / 매도 거래 기록</h3>
+        <button class="modal-close" data-close="modal-tx" aria-label="닫기">&times;</button>
+      </div>
+      <form id="tx-form" class="modal-body">
+        <input type="hidden" id="tx-id" />
+
+        <div class="form-row">
+          <div class="type-toggle-group">
+            <button type="button" class="type-btn active buy" data-txtype="BUY">매수 (BUY)</button>
+            <button type="button" class="type-btn sell" data-txtype="SELL">매도 (SELL)</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tx-stock-search">종목 검색 (국내/미국)</label>
+          <div class="autocomplete-box">
+            <input type="text" id="tx-stock-search" class="input" placeholder="종목명 또는 티커 (예: 삼성전자, TIGER, NVDA)" autocomplete="off" required />
+            <div class="autocomplete-dropdown hidden" id="tx-stock-dropdown"></div>
+          </div>
+          <div class="selected-stock-bar hidden" id="tx-selected-bar">
+            <span class="selected-stock-info" id="tx-selected-info"></span>
+            <button type="button" class="btn-link" id="btn-fill-live-price">현재가 입력</button>
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="tx-symbol">종목 코드</label>
+            <input type="text" id="tx-symbol" class="input" placeholder="005930.KS / NVDA" required />
+          </div>
+          <div class="form-group">
+            <label for="tx-market">시장</label>
+            <select id="tx-market" class="input">
+              <option value="KR">국내 (KRW)</option>
+              <option value="US">미국 (USD)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="tx-date">거래일</label>
+            <input type="date" id="tx-date" class="input" required />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="tx-qty">수량 (주)</label>
+            <input type="number" id="tx-qty" class="input tabular" step="any" min="0.0001" inputmode="decimal" placeholder="10" required />
+          </div>
+          <div class="form-group">
+            <label for="tx-price">체결 단가 (<span id="tx-currency-label">KRW</span>)</label>
+            <input type="number" id="tx-price" class="input tabular" step="any" min="0" inputmode="decimal" placeholder="70000" required />
+          </div>
+          <div class="form-group">
+            <label for="tx-fee">수수료 (선택)</label>
+            <input type="number" id="tx-fee" class="input tabular" step="any" min="0" inputmode="decimal" value="0" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tx-memo">메모 (선택)</label>
+          <input type="text" id="tx-memo" class="input" placeholder="예: 1차 분할매수" />
+        </div>
+
+        <div class="tx-summary-preview" id="tx-summary-preview">
+          <span>예상 거래금액</span>
+          <strong class="tabular" id="tx-preview-total">₩0</strong>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="modal-tx">취소</button>
+          <button type="submit" class="btn btn-primary" id="btn-tx-submit">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: CSV Import -->
+  <div class="modal-backdrop hidden" id="modal-csv">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>CSV 거래내역 가져오기</h3>
+        <button class="modal-close" data-close="modal-csv" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="csv-guide">
+          <p>지원 열: <code>날짜, 구분(매수/매도), 종목코드, 종목명, 시장(KR/US), 수량, 단가, 수수료, 메모</code></p>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-download-sample-csv">샘플 CSV 다운로드</button>
+        </div>
+
+        <div class="csv-upload-row">
+          <input type="file" id="csv-file-input" accept=".csv,.txt" class="file-input" />
+          <div class="csv-mode-radios">
+            <label><input type="radio" name="csv-mode" value="append" checked /> 기존 내역에 추가</label>
+            <label><input type="radio" name="csv-mode" value="replace" /> 기존 내역 덮어쓰기</label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="csv-textarea">또는 CSV 텍스트 직접 붙여넣기</label>
+          <textarea id="csv-textarea" class="textarea" rows="5" placeholder="2026-11-01,매수,005930.KS,삼성전자,KR,10,65000,0,분할매수&#10;2026-11-05,매수,NVDA,엔비디아,US,5,135.5,0,AI 투자"></textarea>
+        </div>
+
+        <div class="csv-preview-wrap hidden" id="csv-preview-wrap">
+          <div class="csv-preview-header" id="csv-preview-header"></div>
+          <div class="table-wrap csv-preview-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>날짜</th><th>구분</th><th>코드</th><th>종목명</th><th>시장</th><th class="num">수량</th><th class="num">단가</th></tr>
+              </thead>
+              <tbody id="csv-preview-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="modal-csv">취소</button>
+          <button type="button" class="btn btn-primary" id="btn-csv-confirm" disabled>가져오기 확정</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

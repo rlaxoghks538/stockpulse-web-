@@ -1,0 +1,7 @@
+{
+  "name": "stockpulse-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "StockPulse - 개인 포트폴리오 & 국내·미국 실시간 증시/프리·애프터마켓 대시보드"
+}

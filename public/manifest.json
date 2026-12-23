@@ -1,0 +1,18 @@
+{
+  "name": "StockPulse - 내 주식 & 실시간 증시",
+  "short_name": "StockPulse",
+  "description": "국내·미국 주식 포트폴리오와 실시간 증시, 선물, 프리·애프터마켓을 한눈에",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
